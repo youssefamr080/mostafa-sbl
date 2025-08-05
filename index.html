@@ -310,28 +310,36 @@
         });
 
         async function callGeminiApi(prompt) {
-            const apiKey = ""; 
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
-            const payload = { contents: [{ parts: [{ text: prompt }] }] };
-            const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-            if (!response.ok) throw new Error(`API call failed with status: ${response.status}`);
-            const data = await response.json();
-            aiLoader.classList.add('hidden');
-            if (data.candidates && data.candidates.length > 0 && data.candidates[0].content.parts.length > 0) {
-                const resultText = data.candidates[0].content.parts[0].text;
-                let i = 0;
-                aiResultText.textContent = '';
-                function typeWriter() {
-                    if (i < resultText.length) {
-                        aiResultText.textContent += resultText.charAt(i);
-                        i++;
-                        setTimeout(typeWriter, 20);
+            const functionUrl = '/.netlify/functions/analyze';
+            try {
+                const response = await fetch(functionUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: prompt })
+                });
+                if (!response.ok) throw new Error(`Function call failed with status: ${response.status}`);
+                const data = await response.json();
+                aiLoader.classList.add('hidden');
+                if (data.candidates && data.candidates.length > 0 && data.candidates[0].content.parts.length > 0) {
+                    const resultText = data.candidates[0].content.parts[0].text;
+                    let i = 0;
+                    aiResultText.textContent = '';
+                    function typeWriter() {
+                        if (i < resultText.length) {
+                            aiResultText.textContent += resultText.charAt(i);
+                            i++;
+                            setTimeout(typeWriter, 20);
+                        }
                     }
+                    typeWriter();
+                } else {
+                    aiResultText.textContent = 'لم نتمكن من الحصول على تحليل. يرجى المحاولة مرة أخرى.';
+                    console.error("Unexpected API response structure:", data);
                 }
-                typeWriter();
-            } else {
-                aiResultText.textContent = 'لم نتمكن من الحصول على تحليل. يرجى المحاولة مرة أخرى.';
-                console.error("Unexpected API response structure:", data);
+            } catch (error) {
+                console.error('Error calling Netlify function:', error);
+                aiResultText.textContent = 'عذراً، حدث خطأ أثناء محاولة تحليل المشكلة. يرجى المحاولة مرة أخرى أو التواصل معنا مباشرة.';
+                aiLoader.classList.add('hidden');
             }
         }
         
